@@ -1,10 +1,14 @@
 """
-Suy luận real-time: nhận dạng biểu cảm khuôn mặt từ webcam, mỗi khung hình được crop
-khuôn mặt (qua MediaPipe FaceLandmarker) rồi đưa vào model để phân loại.
+Suy luận real-time: nhận dạng biểu cảm khuôn mặt từ webcam. Mỗi khung hình: MediaPipe FaceLandmarker
+-> (căn chỉnh khuôn mặt theo mắt nếu checkpoint được train với align) -> crop -> tiền xử lý
+(preprocessing.py, cùng hàm với train/evaluate) -> model (kèm đặc trưng hình học nếu là model lai).
 
-Để chống hiện tượng nhảy nhãn (flickering) giữa các frame liên tiếp, xác suất từng lớp
-và toạ độ bounding box đều được làm mượt bằng EMA (exponential moving average) thay vì
-dùng trực tiếp kết quả dự đoán thô của từng frame.
+Pipeline tiền xử lý và đặc trưng được đọc từ metadata của checkpoint; checkpoint cũ không có
+metadata dùng pipeline "baseline".
+
+Chống nhảy nhãn: xác suất và bbox được làm mượt bằng EMA, sau đó trạng thái hiển thị chỉ được chốt
+một lần mỗi EMOTION_UPDATE_INTERVAL_SECONDS (EmotionStateTracker, trung bình xác suất trong khoảng).
+Mất khuôn mặt thì xoá trạng thái, không hiển thị kết quả cũ.
 
 Nhấn 'q' để thoát, 's' để bật/tắt ghi lịch sử cảm xúc ra CSV (EMOTION_HISTORY_CSV).
 Cửa sổ hiển thị tự co vừa màn hình (MAX_DISPLAY_*), có nút Start/Pause (bấm chuột) để tạm dừng/
@@ -12,32 +16,31 @@ tiếp tục xử lý video mà không cần đóng ứng dụng.
 """
 
 import argparse
-import csv
 import os
 import time
-from datetime import datetime
 
 import cv2
 import numpy as np
 import torch
 
+from alignment import landmarks_to_array
+from checkpoint_io import load_checkpoint
 from config import (
     BBOX_SMOOTHING_ALPHA,
+    CAMERA_MAX_CONSECUTIVE_FAILURES,
     CHECKPOINT_DIR,
     CLASS_LABELS,
     DEVICE,
-    EMOTION_UPDATE_INTERVAL_SECONDS,
     EMOTION_HISTORY_CSV,
-    IDX_TO_LABEL,
-    IMAGE_SIZE,
-    IMAGENET_MEAN,
-    IMAGENET_STD,
+    EMOTION_UPDATE_INTERVAL_SECONDS,
     PROB_SMOOTHING_ALPHA,
     REALTIME_CONFIDENCE_THRESHOLD,
-    USE_TRANSFER_LEARNING,
+    REALTIME_INFERENCE_STRIDE,
 )
-from face_landmarks import create_face_landmarker, detect_landmarks, get_face_bbox, get_landmark_coords
-from model import build_model
+from emotion_state import EmotionStateTracker, append_history_row
+from face_landmarks import create_face_landmarker, detect_landmarks
+from face_pipeline import analyze_face, crop_to_model_input
+from model import run_model
 
 BAR_CHART_COLOR = (255, 180, 0)
 BAR_CHART_WIDTH = 220
@@ -106,27 +109,6 @@ def _draw_buttons(display_frame, rects, paused):
         )
 
 
-def _preprocess_face_crop(frame, bbox):
-    x1, y1, x2, y2 = bbox
-    face = frame[y1:y2, x1:x2]
-    if face.size == 0:
-        return None
-    face = cv2.cvtColor(face, cv2.COLOR_BGR2RGB)
-    face = cv2.resize(face, (IMAGE_SIZE, IMAGE_SIZE))
-    face = face.astype(np.float32) / 255.0
-    # Phải khớp với chuẩn hoá dùng khi train (xem dataset.py).
-    if USE_TRANSFER_LEARNING:
-        face = (face - np.array(IMAGENET_MEAN, dtype=np.float32)) / np.array(IMAGENET_STD, dtype=np.float32)
-    else:
-        face = (face - 0.5) / 0.5
-    return face
-
-
-def _frame_to_tensor(face):
-    tensor = torch.from_numpy(face).permute(2, 0, 1).unsqueeze(0).contiguous()  # (1, C, H, W)
-    return tensor
-
-
 def _ema_update(previous, current, alpha):
     """Exponential moving average: previous=None nghĩa là khởi tạo trực tiếp bằng current."""
     if previous is None:
@@ -160,13 +142,8 @@ def _draw_probability_bar_chart(frame, class_probs):
         )
 
 
-def _append_history_row(label, confidence):
-    file_exists = os.path.isfile(EMOTION_HISTORY_CSV)
-    with open(EMOTION_HISTORY_CSV, "a", newline="", encoding="utf-8") as f:
-        writer = csv.writer(f)
-        if not file_exists:
-            writer.writerow(["timestamp", "label", "confidence"])
-        writer.writerow([datetime.now().isoformat(timespec="seconds"), label, f"{confidence:.4f}"])
+def _draw_status_text(frame, text, y, color=(255, 255, 255)):
+    cv2.putText(frame, text, (10, y), cv2.FONT_HERSHEY_SIMPLEX, 0.55, color, 1)
 
 
 def run(checkpoint_path, camera_index=0, log_history=False):
@@ -176,10 +153,13 @@ def run(checkpoint_path, camera_index=0, log_history=False):
             "hoặc truyền --checkpoint tới file .pt khác."
         )
 
-    model = build_model().to(DEVICE)
-    checkpoint = torch.load(checkpoint_path, map_location=DEVICE)
-    model.load_state_dict(checkpoint["model_state_dict"])
+    model, preprocess_cfg, feature_stats, _ = load_checkpoint(checkpoint_path, DEVICE)
     model.eval()
+    use_features = bool(getattr(model, "uses_features", False))
+    if use_features and feature_stats is None:
+        raise ValueError("Checkpoint dùng đặc trưng hình học nhưng thiếu feature_stats.")
+    preprocess_name = "enhanced" if (preprocess_cfg.align or preprocess_cfg.clahe) else "baseline"
+    tracker = EmotionStateTracker(CLASS_LABELS, EMOTION_UPDATE_INTERVAL_SECONDS, REALTIME_CONFIDENCE_THRESHOLD)
 
     cap = cv2.VideoCapture(camera_index)
     if not cap.isOpened():
@@ -199,16 +179,22 @@ def run(checkpoint_path, camera_index=0, log_history=False):
 
     smoothed_probs = None
     smoothed_bbox = None
-    committed_probs = None
-    last_emotion_update_at = None
+    smoothed_crop_bbox = None
     last_rendered_frame = None
+    frame_index = 0
+    failures = 0
 
     try:
         with create_face_landmarker() as landmarker:
             while cap.isOpened():
                 success, frame = cap.read()
                 if not success:
+                    failures += 1
+                    if failures >= CAMERA_MAX_CONSECUTIVE_FAILURES:
+                        print(f"Camera không trả về frame sau {failures} lần đọc liên tiếp; dừng.")
+                        break
                     continue
+                failures = 0
 
                 if ui_state.paused:
                     # Vẫn đọc frame để không làm nghẽn buffer camera, nhưng không xử lý/cập nhật kết quả.
@@ -225,64 +211,72 @@ def run(checkpoint_path, camera_index=0, log_history=False):
                     continue
 
                 timestamp_ms = int(cv2.getTickCount() / cv2.getTickFrequency() * 1000)
+                landmarks = None
                 face_landmarks = detect_landmarks(landmarker, frame, timestamp_ms)
-
                 if face_landmarks is not None:
-                    landmark_coords = get_landmark_coords(face_landmarks, frame.shape)
-                    raw_bbox = np.array(get_face_bbox(landmark_coords, frame.shape), dtype=np.float32)
-                    smoothed_bbox = _ema_update(smoothed_bbox, raw_bbox, BBOX_SMOOTHING_ALPHA)
-                    bbox = tuple(int(v) for v in smoothed_bbox)
+                    landmarks = landmarks_to_array(face_landmarks, frame.shape)
 
-                    face_crop = _preprocess_face_crop(frame, bbox)
+                geometry = analyze_face(frame, landmarks, preprocess_cfg) if landmarks is not None else None
 
-                    if face_crop is not None:
-                        image_tensor = _frame_to_tensor(face_crop).to(DEVICE)
-                        with torch.no_grad():
-                            logits = model(image_tensor)
-                            raw_probs = torch.softmax(logits, dim=1)[0].cpu().numpy()
-                        smoothed_probs = _ema_update(smoothed_probs, raw_probs, PROB_SMOOTHING_ALPHA)
+                if geometry is not None:
+                    smoothed_bbox = _ema_update(
+                        smoothed_bbox, np.array(geometry.display_bbox, dtype=np.float32), BBOX_SMOOTHING_ALPHA
+                    )
+                    smoothed_crop_bbox = _ema_update(
+                        smoothed_crop_bbox, np.array(geometry.crop_bbox, dtype=np.float32), BBOX_SMOOTHING_ALPHA
+                    )
+                    if frame_index % max(1, REALTIME_INFERENCE_STRIDE) == 0:
+                        crop_bbox = tuple(int(v) for v in smoothed_crop_bbox)
+                        face_input = crop_to_model_input(geometry.crop_frame, crop_bbox, preprocess_cfg)
+                        if face_input is not None:
+                            image_tensor = torch.from_numpy(face_input).unsqueeze(0).to(DEVICE)
+                            feature_tensor = None
+                            if use_features:
+                                vector = feature_stats.transform(geometry.features)
+                                feature_tensor = torch.from_numpy(vector.astype(np.float32)).unsqueeze(0).to(DEVICE)
+                            with torch.no_grad():
+                                logits = run_model(model, image_tensor, feature_tensor)
+                                raw_probs = torch.softmax(logits, dim=1)[0].cpu().numpy()
+                            smoothed_probs = _ema_update(smoothed_probs, raw_probs, PROB_SMOOTHING_ALPHA)
+                            state = tracker.update(smoothed_probs, time.monotonic())
+                            if state.is_new and log_history and state.confident:
+                                append_history_row(state.label, state.confidence)
+                    frame_index += 1
                 else:
-                    # Mất mặt: reset trạng thái smoothing để không "kéo dài" dự đoán cũ sai lệch.
+                    # Mất mặt: xoá mọi trạng thái để không hiển thị kết quả cũ.
                     smoothed_probs = None
                     smoothed_bbox = None
-                    committed_probs = None
-                    last_emotion_update_at = None
+                    smoothed_crop_bbox = None
+                    tracker.reset()
 
                 last_rendered_frame = frame
                 display_frame = cv2.resize(frame, (display_width, display_height))
-                
-                # Vẽ bbox nếu có khuôn mặt được phát hiện
+
                 if smoothed_bbox is not None:
-                    scaled_bbox = tuple(int(v * display_scale) for v in smoothed_bbox)
-                    cv2.rectangle(display_frame, (scaled_bbox[0], scaled_bbox[1]), (scaled_bbox[2], scaled_bbox[3]), (0, 255, 0), 2)
-                
-                # Chỉ chốt trạng thái một lần trong mỗi khoảng thời gian để tránh nhảy nhãn.
-                if smoothed_probs is not None:
-                    now = time.monotonic()
-                    if (
-                        committed_probs is None
-                        or last_emotion_update_at is None
-                        or now - last_emotion_update_at >= EMOTION_UPDATE_INTERVAL_SECONDS
-                    ):
-                        committed_probs = smoothed_probs.copy()
-                        last_emotion_update_at = now
+                    x1, y1, x2, y2 = (int(v * display_scale) for v in smoothed_bbox)
+                    cv2.rectangle(display_frame, (x1, y1), (x2, y2), (0, 255, 0), 2)
 
-                        pred_idx = int(np.argmax(committed_probs))
-                        label = IDX_TO_LABEL[pred_idx]
-                        confidence = float(committed_probs[pred_idx])
-                        if log_history and confidence >= REALTIME_CONFIDENCE_THRESHOLD:
-                            _append_history_row(label, confidence)
+                _draw_status_text(
+                    display_frame,
+                    f"Preprocess: {preprocess_name}{' + geometry' if use_features else ''}"
+                    f" | updates every {EMOTION_UPDATE_INTERVAL_SECONDS:g}s",
+                    display_height - 80,
+                )
 
-                if committed_probs is not None:
-                    pred_idx = int(np.argmax(committed_probs))
-                    label = IDX_TO_LABEL[pred_idx]
-                    confidence = float(committed_probs[pred_idx])
-                    _draw_probability_bar_chart(display_frame, committed_probs)
-                    if confidence >= REALTIME_CONFIDENCE_THRESHOLD:
+                state = tracker.current
+                if state is None:
+                    _draw_status_text(display_frame, "No face detected", 30, (0, 140, 230))
+                else:
+                    _draw_probability_bar_chart(display_frame, state.probs)
+                    if state.confident:
                         cv2.putText(
-                            display_frame, f"Emotion: {label} ({confidence:.0%})", (10, 30),
+                            display_frame, f"Emotion: {state.label} ({state.confidence:.0%})", (10, 30),
                             cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 0), 2,
                         )
+                    else:
+                        _draw_status_text(display_frame, f"Uncertain ({state.confidence:.0%})", 30, (0, 140, 230))
+                    next_in = tracker.seconds_until_update(time.monotonic())
+                    _draw_status_text(display_frame, f"Next update in {next_in:.1f}s", 55)
 
                 _draw_buttons(display_frame, button_rects, ui_state.paused)
                 cv2.imshow(WINDOW_NAME, display_frame)

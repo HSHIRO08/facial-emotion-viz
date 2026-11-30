@@ -71,3 +71,50 @@ FACE_BBOX_SIDE_MARGIN_RATIO = 0.08
 PROB_SMOOTHING_ALPHA = 0.3  # càng nhỏ càng mượt (ít nhạy với thay đổi tức thời)
 BBOX_SMOOTHING_ALPHA = 0.4
 EMOTION_HISTORY_CSV = os.path.join(CHECKPOINT_DIR, "emotion_history.csv")
+# Số frame bỏ qua giữa 2 lần chạy model (1 = chạy mọi frame). Frame bị bỏ qua dùng lại xác suất cũ.
+REALTIME_INFERENCE_STRIDE = 1
+# Số lần đọc camera thất bại liên tiếp trước khi dừng với thông báo lỗi rõ ràng.
+CAMERA_MAX_CONSECUTIVE_FAILURES = 100
+
+# --- Tiền xử lý ảnh (dùng chung cho train / evaluate / real-time, xem preprocessing.py) ---
+# "baseline": chỉ resize + chuẩn hoá (pipeline gốc). "enhanced": căn chỉnh khuôn mặt + khử nhiễu + CLAHE.
+PREPROCESS_PRESET = "baseline"
+PREPROCESS_PRESETS = {
+    "baseline": {
+        "align": False,
+        "denoise": "none",
+        "clahe": False,
+        "gamma": 1.0,
+        "brightness": 0.0,
+        "contrast": 1.0,
+        "grayscale": False,
+    },
+    "enhanced": {
+        "align": True,
+        "denoise": "bilateral",  # none | gaussian | median | bilateral
+        "denoise_kernel": 5,
+        "bilateral_sigma_color": 40.0,
+        "bilateral_sigma_space": 40.0,
+        "clahe": True,  # CLAHE chỉ áp dụng lên kênh sáng L (LAB) nên giữ nguyên màu
+        "clahe_clip_limit": 2.0,
+        "clahe_tile_grid": 8,
+        "gamma": 1.0,
+        "brightness": 0.0,
+        "contrast": 1.0,
+        "grayscale": False,
+    },
+}
+
+# --- Căn chỉnh khuôn mặt (alignment.py) ---
+MAX_ALIGN_ROLL_DEGREES = 45.0  # góc nghiêng lớn hơn ngưỡng này coi là landmark lỗi, không xoay
+LANDMARK_CACHE_PATH = os.path.join(PROCESSED_DIR, "landmark_cache.npz")
+LANDMARK_CACHE_PAD_RATIO = 0.25  # đệm viền quanh ảnh crop sẵn để MediaPipe dễ phát hiện mặt
+
+# --- Đặc trưng hình học (geometric_features.py) và model lai CNN + đặc trưng ---
+USE_GEOMETRIC_FEATURES = False
+GEOMETRIC_HIDDEN_DIM = 32
+
+# --- Thí nghiệm so sánh (run_experiments.py) ---
+EXPERIMENT_DIR = os.path.join(CHECKPOINT_DIR, "experiments")
+RANDOM_SEED = 42
+SPLIT_NUM_FOLDS = 7  # StratifiedGroupKFold: 5 fold train / 1 fold val / 1 fold test (~71/14/14)

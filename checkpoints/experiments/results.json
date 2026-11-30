@@ -1,0 +1,365 @@
+[
+  {
+    "experiment": "A_baseline",
+    "preprocess_preset": "baseline",
+    "use_geometric_features": false,
+    "best_epoch": 12,
+    "val_loss": 0.8219372356703522,
+    "val_macro_f1": 0.7001380819641558,
+    "test": {
+      "accuracy": 0.7259016393442623,
+      "macro_precision": 0.6390522597678894,
+      "macro_recall": 0.7975178123269474,
+      "macro_f1": 0.6838268702716208,
+      "weighted_f1": 0.7301090254098256,
+      "per_class": {
+        "disgust": {
+          "precision": 0.8587443946188341,
+          "recall": 0.6447811447811448,
+          "f1": 0.7365384615384616,
+          "support": 594
+        },
+        "happiness": {
+          "precision": 0.760655737704918,
+          "recall": 0.6863905325443787,
+          "f1": 0.7216174183514774,
+          "support": 338
+        },
+        "repression": {
+          "precision": 0.7538461538461538,
+          "recall": 0.7877813504823151,
+          "f1": 0.7704402515723271,
+          "support": 311
+        },
+        "surprise": {
+          "precision": 0.600609756097561,
+          "recall": 0.8755555555555555,
+          "f1": 0.7124773960216998,
+          "support": 225
+        },
+        "fear": {
+          "precision": 0.4722222222222222,
+          "recall": 0.9444444444444444,
+          "f1": 0.6296296296296297,
+          "support": 18
+        },
+        "sadness": {
+          "precision": 0.38823529411764707,
+          "recall": 0.8461538461538461,
+          "f1": 0.532258064516129,
+          "support": 39
+        }
+      },
+      "confusion_matrix": [
+        [
+          383,
+          42,
+          39,
+          96,
+          0,
+          34
+        ],
+        [
+          30,
+          232,
+          36,
+          31,
+          6,
+          3
+        ],
+        [
+          23,
+          21,
+          245,
+          0,
+          13,
+          9
+        ],
+        [
+          8,
+          10,
+          4,
+          197,
+          0,
+          6
+        ],
+        [
+          0,
+          0,
+          1,
+          0,
+          17,
+          0
+        ],
+        [
+          2,
+          0,
+          0,
+          4,
+          0,
+          33
+        ]
+      ],
+      "num_samples": 1525,
+      "model_forward_ms_per_image": 6.880962229524663,
+      "preprocess_ms_per_image": 0.8314059999247547,
+      "preprocess_config": {
+        "align": false,
+        "denoise": "none",
+        "denoise_kernel": 5,
+        "bilateral_sigma_color": 40.0,
+        "bilateral_sigma_space": 40.0,
+        "clahe": false,
+        "clahe_clip_limit": 2.0,
+        "clahe_tile_grid": 8,
+        "gamma": 1.0,
+        "brightness": 0.0,
+        "contrast": 1.0,
+        "grayscale": false
+      },
+      "use_geometric_features": false
+    }
+  },
+  {
+    "experiment": "B_enhanced",
+    "preprocess_preset": "enhanced",
+    "use_geometric_features": false,
+    "best_epoch": 12,
+    "val_loss": 0.8058839277077471,
+    "val_macro_f1": 0.6912265818075789,
+    "test": {
+      "accuracy": 0.7495081967213115,
+      "macro_precision": 0.6575092090718525,
+      "macro_recall": 0.8258585269220936,
+      "macro_f1": 0.701087891484501,
+      "weighted_f1": 0.7525934966233782,
+      "per_class": {
+        "disgust": {
+          "precision": 0.8260869565217391,
+          "recall": 0.7676767676767676,
+          "f1": 0.7958115183246073,
+          "support": 594
+        },
+        "happiness": {
+          "precision": 0.717607973421927,
+          "recall": 0.6390532544378699,
+          "f1": 0.676056338028169,
+          "support": 338
+        },
+        "repression": {
+          "precision": 0.842911877394636,
+          "recall": 0.707395498392283,
+          "f1": 0.7692307692307693,
+          "support": 311
+        },
+        "surprise": {
+          "precision": 0.6770833333333334,
+          "recall": 0.8666666666666667,
+          "f1": 0.7602339181286549,
+          "support": 225
+        },
+        "fear": {
+          "precision": 0.34615384615384615,
+          "recall": 1.0,
+          "f1": 0.5142857142857142,
+          "support": 18
+        },
+        "sadness": {
+          "precision": 0.5352112676056338,
+          "recall": 0.9743589743589743,
+          "f1": 0.6909090909090909,
+          "support": 39
+        }
+      },
+      "confusion_matrix": [
+        [
+          456,
+          35,
+          25,
+          61,
+          0,
+          17
+        ],
+        [
+          58,
+          216,
+          13,
+          29,
+          21,
+          1
+        ],
+        [
+          31,
+          35,
+          220,
+          3,
+          13,
+          9
+        ],
+        [
+          7,
+          14,
+          3,
+          195,
+          0,
+          6
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          18,
+          0
+        ],
+        [
+          0,
+          1,
+          0,
+          0,
+          0,
+          38
+        ]
+      ],
+      "num_samples": 1525,
+      "model_forward_ms_per_image": 7.91580229508118,
+      "preprocess_ms_per_image": 3.1614660000195727,
+      "preprocess_config": {
+        "align": true,
+        "denoise": "bilateral",
+        "denoise_kernel": 5,
+        "bilateral_sigma_color": 40.0,
+        "bilateral_sigma_space": 40.0,
+        "clahe": true,
+        "clahe_clip_limit": 2.0,
+        "clahe_tile_grid": 8,
+        "gamma": 1.0,
+        "brightness": 0.0,
+        "contrast": 1.0,
+        "grayscale": false
+      },
+      "use_geometric_features": false
+    }
+  },
+  {
+    "experiment": "C_enhanced_geometric",
+    "preprocess_preset": "enhanced",
+    "use_geometric_features": true,
+    "best_epoch": 12,
+    "val_loss": 0.7097187175038289,
+    "val_macro_f1": 0.7191927011451695,
+    "test": {
+      "accuracy": 0.7940983606557377,
+      "macro_precision": 0.6901889966934777,
+      "macro_recall": 0.8668353903130059,
+      "macro_f1": 0.7374224695304146,
+      "weighted_f1": 0.7991236308072647,
+      "per_class": {
+        "disgust": {
+          "precision": 0.8786127167630058,
+          "recall": 0.7676767676767676,
+          "f1": 0.8194070080862533,
+          "support": 594
+        },
+        "happiness": {
+          "precision": 0.8305647840531561,
+          "recall": 0.7396449704142012,
+          "f1": 0.7824726134585289,
+          "support": 338
+        },
+        "repression": {
+          "precision": 0.8673835125448028,
+          "recall": 0.7781350482315113,
+          "f1": 0.8203389830508474,
+          "support": 311
+        },
+        "surprise": {
+          "precision": 0.6889632107023411,
+          "recall": 0.9155555555555556,
+          "f1": 0.7862595419847328,
+          "support": 225
+        },
+        "fear": {
+          "precision": 0.4,
+          "recall": 1.0,
+          "f1": 0.5714285714285714,
+          "support": 18
+        },
+        "sadness": {
+          "precision": 0.47560975609756095,
+          "recall": 1.0,
+          "f1": 0.6446280991735537,
+          "support": 39
+        }
+      },
+      "confusion_matrix": [
+        [
+          456,
+          24,
+          25,
+          65,
+          0,
+          24
+        ],
+        [
+          33,
+          250,
+          11,
+          28,
+          14,
+          2
+        ],
+        [
+          20,
+          27,
+          242,
+          0,
+          13,
+          9
+        ],
+        [
+          10,
+          0,
+          1,
+          206,
+          0,
+          8
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          18,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          39
+        ]
+      ],
+      "num_samples": 1525,
+      "model_forward_ms_per_image": 7.371944721299605,
+      "preprocess_ms_per_image": 1.9945470000675414,
+      "preprocess_config": {
+        "align": true,
+        "denoise": "bilateral",
+        "denoise_kernel": 5,
+        "bilateral_sigma_color": 40.0,
+        "bilateral_sigma_space": 40.0,
+        "clahe": true,
+        "clahe_clip_limit": 2.0,
+        "clahe_tile_grid": 8,
+        "gamma": 1.0,
+        "brightness": 0.0,
+        "contrast": 1.0,
+        "grayscale": false
+      },
+      "use_geometric_features": true
+    }
+  }
+]

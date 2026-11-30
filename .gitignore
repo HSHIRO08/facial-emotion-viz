@@ -24,3 +24,8 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Generated artifacts
+checkpoints/experiments/**/*.pt
+data/processed/landmark_cache.npz
+data/processed/legacy/

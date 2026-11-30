@@ -1,0 +1,113 @@
+{
+  "accuracy": 0.7259016393442623,
+  "macro_precision": 0.6390522597678894,
+  "macro_recall": 0.7975178123269474,
+  "macro_f1": 0.6838268702716208,
+  "weighted_f1": 0.7301090254098256,
+  "per_class": {
+    "disgust": {
+      "precision": 0.8587443946188341,
+      "recall": 0.6447811447811448,
+      "f1": 0.7365384615384616,
+      "support": 594
+    },
+    "happiness": {
+      "precision": 0.760655737704918,
+      "recall": 0.6863905325443787,
+      "f1": 0.7216174183514774,
+      "support": 338
+    },
+    "repression": {
+      "precision": 0.7538461538461538,
+      "recall": 0.7877813504823151,
+      "f1": 0.7704402515723271,
+      "support": 311
+    },
+    "surprise": {
+      "precision": 0.600609756097561,
+      "recall": 0.8755555555555555,
+      "f1": 0.7124773960216998,
+      "support": 225
+    },
+    "fear": {
+      "precision": 0.4722222222222222,
+      "recall": 0.9444444444444444,
+      "f1": 0.6296296296296297,
+      "support": 18
+    },
+    "sadness": {
+      "precision": 0.38823529411764707,
+      "recall": 0.8461538461538461,
+      "f1": 0.532258064516129,
+      "support": 39
+    }
+  },
+  "confusion_matrix": [
+    [
+      383,
+      42,
+      39,
+      96,
+      0,
+      34
+    ],
+    [
+      30,
+      232,
+      36,
+      31,
+      6,
+      3
+    ],
+    [
+      23,
+      21,
+      245,
+      0,
+      13,
+      9
+    ],
+    [
+      8,
+      10,
+      4,
+      197,
+      0,
+      6
+    ],
+    [
+      0,
+      0,
+      1,
+      0,
+      17,
+      0
+    ],
+    [
+      2,
+      0,
+      0,
+      4,
+      0,
+      33
+    ]
+  ],
+  "num_samples": 1525,
+  "model_forward_ms_per_image": 6.880962229524663,
+  "preprocess_ms_per_image": 0.8314059999247547,
+  "preprocess_config": {
+    "align": false,
+    "denoise": "none",
+    "denoise_kernel": 5,
+    "bilateral_sigma_color": 40.0,
+    "bilateral_sigma_space": 40.0,
+    "clahe": false,
+    "clahe_clip_limit": 2.0,
+    "clahe_tile_grid": 8,
+    "gamma": 1.0,
+    "brightness": 0.0,
+    "contrast": 1.0,
+    "grayscale": false
+  },
+  "use_geometric_features": false
+}

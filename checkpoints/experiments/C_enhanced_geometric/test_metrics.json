@@ -1,0 +1,113 @@
+{
+  "accuracy": 0.7940983606557377,
+  "macro_precision": 0.6901889966934777,
+  "macro_recall": 0.8668353903130059,
+  "macro_f1": 0.7374224695304146,
+  "weighted_f1": 0.7991236308072647,
+  "per_class": {
+    "disgust": {
+      "precision": 0.8786127167630058,
+      "recall": 0.7676767676767676,
+      "f1": 0.8194070080862533,
+      "support": 594
+    },
+    "happiness": {
+      "precision": 0.8305647840531561,
+      "recall": 0.7396449704142012,
+      "f1": 0.7824726134585289,
+      "support": 338
+    },
+    "repression": {
+      "precision": 0.8673835125448028,
+      "recall": 0.7781350482315113,
+      "f1": 0.8203389830508474,
+      "support": 311
+    },
+    "surprise": {
+      "precision": 0.6889632107023411,
+      "recall": 0.9155555555555556,
+      "f1": 0.7862595419847328,
+      "support": 225
+    },
+    "fear": {
+      "precision": 0.4,
+      "recall": 1.0,
+      "f1": 0.5714285714285714,
+      "support": 18
+    },
+    "sadness": {
+      "precision": 0.47560975609756095,
+      "recall": 1.0,
+      "f1": 0.6446280991735537,
+      "support": 39
+    }
+  },
+  "confusion_matrix": [
+    [
+      456,
+      24,
+      25,
+      65,
+      0,
+      24
+    ],
+    [
+      33,
+      250,
+      11,
+      28,
+      14,
+      2
+    ],
+    [
+      20,
+      27,
+      242,
+      0,
+      13,
+      9
+    ],
+    [
+      10,
+      0,
+      1,
+      206,
+      0,
+      8
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      18,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      39
+    ]
+  ],
+  "num_samples": 1525,
+  "model_forward_ms_per_image": 7.371944721299605,
+  "preprocess_ms_per_image": 1.9945470000675414,
+  "preprocess_config": {
+    "align": true,
+    "denoise": "bilateral",
+    "denoise_kernel": 5,
+    "bilateral_sigma_color": 40.0,
+    "bilateral_sigma_space": 40.0,
+    "clahe": true,
+    "clahe_clip_limit": 2.0,
+    "clahe_tile_grid": 8,
+    "gamma": 1.0,
+    "brightness": 0.0,
+    "contrast": 1.0,
+    "grayscale": false
+  },
+  "use_geometric_features": true
+}

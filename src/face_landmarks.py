@@ -14,9 +14,13 @@ import time
 
 import cv2
 import mediapipe as mp
+import numpy as np
 from mediapipe.tasks.python import vision
 from mediapipe.tasks.python.core.base_options import BaseOptions
 from mediapipe.tasks.python.vision import FaceLandmarksConnections
+
+from alignment import landmark_bbox
+from config import FACE_BBOX_BOTTOM_MARGIN_RATIO, FACE_BBOX_SIDE_MARGIN_RATIO, FACE_BBOX_TOP_MARGIN_RATIO
 
 MODEL_PATH = os.path.join(os.path.dirname(__file__), "models", "face_landmarker.task")
 
@@ -50,8 +54,8 @@ REGION_INDICES = [
 ]
 
 
-def create_face_landmarker():
-    """Tạo đối tượng FaceLandmarker (dùng như context manager, hỗ trợ chế độ VIDEO)."""
+def create_face_landmarker(running_mode=vision.RunningMode.VIDEO):
+    """Tạo đối tượng FaceLandmarker (dùng như context manager). VIDEO cho webcam, IMAGE cho ảnh tĩnh."""
     # Đọc model qua buffer thay vì model_asset_path vì mediapipe (native C++) không đọc được
     # đường dẫn chứa ký tự Unicode (ví dụ thư mục "Máy tính") trên Windows.
     with open(MODEL_PATH, "rb") as f:
@@ -59,10 +63,18 @@ def create_face_landmarker():
 
     options = vision.FaceLandmarkerOptions(
         base_options=BaseOptions(model_asset_buffer=model_bytes),
-        running_mode=vision.RunningMode.VIDEO,
+        running_mode=running_mode,
         num_faces=1,
     )
     return vision.FaceLandmarker.create_from_options(options)
+
+
+def detect_landmarks_image(landmarker, frame):
+    """Như detect_landmarks() nhưng cho landmarker chế độ IMAGE (ảnh tĩnh, không cần timestamp)."""
+    rgb_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+    mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb_frame)
+    result = landmarker.detect(mp_image)
+    return result.face_landmarks[0] if result.face_landmarks else None
 
 
 def detect_landmarks(landmarker, frame, timestamp_ms):
@@ -105,30 +117,16 @@ def get_landmark_coords(face_landmarks, frame_shape):
 def get_face_bbox(
     landmark_coords,
     frame_shape,
-    top_margin_ratio=0.12,
-    bottom_margin_ratio=0.03,
-    side_margin_ratio=0.08,
+    top_margin_ratio=FACE_BBOX_TOP_MARGIN_RATIO,
+    bottom_margin_ratio=FACE_BBOX_BOTTOM_MARGIN_RATIO,
+    side_margin_ratio=FACE_BBOX_SIDE_MARGIN_RATIO,
 ):
-    """Tính bounding box (x1, y1, x2, y2) bao quanh toàn bộ landmark, có thêm margin.
+    """Bounding box (x1, y1, x2, y2) bao quanh landmark (dict index -> (x, y)), nằm trong ảnh.
 
-    Margin không đối xứng theo chiều dọc: bottom_margin nhỏ hơn top_margin để tránh crop
-    lẫn cằm/cổ (gây nhiễu cho model nhận diện cảm xúc), trong khi vẫn giữ đủ trán.
+    Trả None nếu landmark không hợp lệ. Logic margin không đối xứng nằm ở alignment.landmark_bbox.
     """
-    height, width = frame_shape[0], frame_shape[1]
-    xs = [x for x, _ in landmark_coords.values()]
-    ys = [y for _, y in landmark_coords.values()]
-    x1, x2 = min(xs), max(xs)
-    y1, y2 = min(ys), max(ys)
-
-    box_w, box_h = x2 - x1, y2 - y1
-    x1 -= int(box_w * side_margin_ratio)
-    x2 += int(box_w * side_margin_ratio)
-    y1 -= int(box_h * top_margin_ratio)
-    y2 += int(box_h * bottom_margin_ratio)
-
-    x1, y1 = max(x1, 0), max(y1, 0)
-    x2, y2 = min(x2, width), min(y2, height)
-    return x1, y1, x2, y2
+    points = np.array([landmark_coords[i] for i in sorted(landmark_coords)], dtype=np.float32)
+    return landmark_bbox(points, frame_shape, top_margin_ratio, bottom_margin_ratio, side_margin_ratio)
 
 
 def draw_face_regions(frame, landmark_coords):
