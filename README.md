@@ -80,6 +80,35 @@ venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
+### API suy luận riêng (chưa tích hợp Veltra)
+
+API này **chưa có cơ chế đồng thuận cho cuộc gọi** và chưa được Veltra sử dụng; không kết nối nó
+với người dùng cuối cho tới khi phía Veltra kiểm tra đồng thuận và quyền truy cập trên server.
+Chỉ chạy với checkpoint đáng tin cậy (PyTorch load checkpoint không đáng tin cậy có thể không an toàn).
+Chọn checkpoint tường minh, ví dụ checkpoint A được huấn luyện trên split theo nhóm:
+
+```powershell
+$env:EMOTION_CHECKPOINT = "checkpoints\experiments\A_baseline\best_model.pt"
+$env:EMOTION_API_SECRET = "<chuoi-bi-mat-ngau-nhien-it-nhat-32-byte>"
+python src\inference_api.py
+```
+
+Server chỉ nghe `127.0.0.1:8765` (`EMOTION_API_PORT` để đổi cổng). Không đưa secret vào
+frontend. Nếu backend và inference chạy trên các máy khác nhau, cần một kênh mạng riêng dùng TLS
+được xác thực, ví dụ reverse proxy HTTPS chỉ cho backend truy cập; không công khai cổng này.
+Secret phải được tạo ngẫu nhiên và quản lý ngoài mã nguồn. Cấu hình hạ tầng, proxy và access log
+không được ghi body, Authorization hoặc kết quả.
+
+`POST /infer` nhận body JPEG (`Content-Type: image/jpeg`, `Authorization: Bearer <secret>`);
+giới hạn 1.000.000 byte, 1920 mỗi chiều và 2.073.600 pixel. JSON trả `status` là `ok`,
+`uncertain`, hoặc `no_face`; `label` là lớp model hoặc null, `confidence` là xác suất hoặc null.
+Kết quả là dự đoán biểu cảm, không phải kết luận cảm xúc. API không ghi ảnh hay kết quả;
+giới hạn 30 request/phút và một inference đồng thời, theo từng process. Các giới hạn này không
+được chia sẻ giữa nhiều instance: cần giới hạn và kiểm soát truy cập tập trung tại proxy. Một
+request đã tới model có thể tiếp tục xử lý sau khi kết nối bị hủy.
+
+Kiểm thử: `python -m unittest discover -s tests -p "test_inference_api.py" -v`.
+
 > Lưu ý: dùng Python 3.10–3.12 (một số phiên bản mediapipe/torch chưa hỗ trợ Python 3.13+
 > trên Windows tại thời điểm viết). Cài PyTorch bản GPU (CUDA) riêng theo hướng dẫn tại
 > https://pytorch.org/get-started/locally/ nếu có GPU, để tăng tốc huấn luyện.
